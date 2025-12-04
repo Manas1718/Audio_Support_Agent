@@ -1,0 +1,1144 @@
+================================================================================
+        AUDIO CUSTOMER SUPPORT AGENT - STEP-BY-STEP EXPLANATION
+================================================================================
+
+TABLE OF CONTENTS
+-----------------
+1. Project Overview
+2. System Architecture
+3. Core Components Explained
+4. Data Flow & Pipeline
+5. Technology Stack
+6. Project Structure
+7. Setup & Installation Process
+8. Running the Application
+9. How Each Component Works
+10. Testing & Usage Guide
+11. Configuration Details
+12. Key Implementation Points
+
+
+================================================================================
+1. PROJECT OVERVIEW
+================================================================================
+
+WHAT IS THIS PROJECT?
+---------------------
+This is an AI-powered audio customer support agent that can:
+- Listen to customer questions (via audio input)
+- Understand what they're asking (Speech-to-Text)
+- Find relevant information from a knowledge base (RAG - Retrieval Augmented Generation)
+- Generate helpful responses (LLM - Large Language Model)
+- Speak the answer back (Text-to-Speech)
+
+REAL-WORLD USE CASE:
+-------------------
+Imagine calling a customer support line and talking to an AI agent that:
+- Answers questions about products, returns, shipping, warranty, etc.
+- Responds in natural voice (not just text)
+- Pulls information from company documents automatically
+- Works 24/7 without human intervention
+
+PROJECT TYPE:
+------------
+This is a MODULAR IMPLEMENTATION PROJECT where:
+- The framework/infrastructure is provided
+- Students implement the core functionality (STT, TTS, RAG)
+- Multiple service options are available (API-based or local models)
+
+
+================================================================================
+2. SYSTEM ARCHITECTURE
+================================================================================
+
+HIGH-LEVEL FLOW:
+---------------
+Customer speaks → [STT] → Text Query → [LLM with RAG] → Text Response → [TTS] → Audio Response
+
+COMPONENTS BREAKDOWN:
+--------------------
+
+┌─────────────────────────────────────────────────────────────────┐
+│                     AUDIO SUPPORT AGENT                          │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                  │
+│  [Audio Input] → [STT Service] → [LLM Agent + RAG] → [TTS]     │
+│                                                                  │
+│  ┌──────────────┐   ┌──────────────┐   ┌──────────────┐        │
+│  │   STT        │   │  LLM Agent   │   │    TTS       │        │
+│  │ (Speech to   │   │ with RAG     │   │ (Text to     │        │
+│  │  Text)       │   │              │   │  Speech)     │        │
+│  └──────────────┘   └──────────────┘   └──────────────┘        │
+│         │                   │                   │               │
+│         └───────────────────┴───────────────────┘               │
+│                             │                                   │
+│                      [Pipeline Module]                          │
+│                             │                                   │
+│                      [FastAPI Server]                           │
+│                             │                                   │
+│                   [Streamlit Testing UI]                        │
+└─────────────────────────────────────────────────────────────────┘
+
+
+LAYER STRUCTURE:
+---------------
+1. PRESENTATION LAYER: Streamlit UI (for testing)
+2. API LAYER: FastAPI REST endpoints
+3. ORCHESTRATION LAYER: Pipeline module
+4. SERVICE LAYER: STT, LLM, TTS components
+5. DATA LAYER: ChromaDB (vector database for RAG)
+
+
+================================================================================
+3. CORE COMPONENTS EXPLAINED
+================================================================================
+
+COMPONENT 1: STT (Speech-to-Text)
+----------------------------------
+PURPOSE: Convert audio input to text
+
+HOW IT WORKS:
+1. Receives audio bytes (WAV, MP3, etc.)
+2. Sends to STT service/model
+3. Returns transcribed text
+
+IMPLEMENTATION OPTIONS:
+API Services:
+  - Deepgram (free $200 credit)
+  - AssemblyAI
+  - Google Cloud Speech
+  - Azure Speech Services
+
+Local Models:
+  - OpenAI Whisper (recommended for free local option)
+  - Wav2Vec2
+  - Vosk
+  - SpeechRecognition library
+
+CURRENT CONFIGURATION:
+- Using: SpeechRecognition with Google Speech API (free)
+- Location: src/stt/base_stt.py
+
+
+COMPONENT 2: LLM AGENT with RAG
+--------------------------------
+PURPOSE: Understand questions and generate intelligent responses using company knowledge
+
+RAG EXPLAINED:
+RAG = Retrieval-Augmented Generation
+1. RETRIEVAL: Search knowledge base for relevant documents
+2. AUGMENTATION: Add found documents to the prompt
+3. GENERATION: LLM generates response based on context
+
+HOW THE RAG SYSTEM WORKS:
+Step 1: Knowledge base contains 16 customer support documents about:
+        - Return policy
+        - Shipping information
+        - Warranty details
+        - Product information
+        - Account management
+        - Payment methods
+        - etc.
+
+Step 2: When customer asks "What's your return policy?"
+        - System searches vector database (ChromaDB)
+        - Finds relevant documents about returns
+        - Retrieves top matching documents
+
+Step 3: LLM receives:
+        - Customer question
+        - Relevant documents from knowledge base
+        - Generates accurate response based on company info
+
+COMPONENTS INVOLVED:
+- CustomerSupportAgent: Main agent class (src/llm/agent.py)
+- ChromaDB: Vector database for document storage
+- Sentence Transformers: Creates embeddings for semantic search
+- LangChain: Framework for building the agent
+
+KNOWLEDGE BASE:
+- 16 pre-written customer support documents
+- Automatically loaded into ChromaDB on startup
+- Persistent storage (survives server restarts)
+
+
+COMPONENT 3: TTS (Text-to-Speech)
+----------------------------------
+PURPOSE: Convert text responses to natural-sounding audio
+
+HOW IT WORKS:
+1. Receives text response from LLM
+2. Sends to TTS service/model
+3. Returns audio bytes (MP3, WAV, etc.)
+
+IMPLEMENTATION OPTIONS:
+API Services:
+  - ElevenLabs (free 10k characters)
+  - OpenAI TTS
+  - Google Cloud TTS
+  - Azure Speech Services
+
+Local Models:
+  - gTTS (Google Text-to-Speech - free, simple)
+  - Edge TTS (Microsoft Edge voices - free)
+  - Coqui TTS (high quality, local)
+  - Bark (generative AI audio)
+
+CURRENT CONFIGURATION:
+- Using: gTTS (Google Text-to-Speech)
+- Location: src/tts/base_tts.py
+
+
+COMPONENT 4: PIPELINE
+---------------------
+PURPOSE: Orchestrate the complete flow
+
+RESPONSIBILITIES:
+1. Initialize all components (STT, LLM, TTS)
+2. Manage the data flow between components
+3. Handle errors gracefully
+4. Provide health monitoring
+
+FLOW:
+process_audio():
+  Audio bytes → STT → Text → LLM+RAG → Response Text → TTS → Audio Response
+
+process_text():
+  Text → LLM+RAG → Response Text → TTS → Audio Response
+
+Location: src/pipeline.py
+
+
+COMPONENT 5: API SERVER
+-----------------------
+PURPOSE: Provide REST API endpoints for testing
+
+ENDPOINTS:
+- GET  /          : API information
+- GET  /health    : Component health status
+- POST /chat/text : Text-only chat (skip STT)
+- POST /chat/audio: Full audio pipeline
+- POST /debug/stt : Test STT component alone
+
+TECHNOLOGY: FastAPI (modern Python web framework)
+Location: src/api/server.py
+
+
+COMPONENT 6: TESTING UI
+-----------------------
+PURPOSE: Interactive interface for testing the system
+
+FEATURES:
+Tab 1 - Text Chat: Test LLM without audio
+Tab 2 - Audio Chat: Full pipeline with audio recording/upload
+Tab 3 - Health Monitor: Real-time component status
+Tab 4 - Documentation: Built-in help
+
+TECHNOLOGY: Streamlit (Python UI framework)
+Location: streamlit_app.py
+
+
+================================================================================
+4. DATA FLOW & PIPELINE
+================================================================================
+
+SCENARIO: Customer asks "What is your return policy?"
+
+STEP-BY-STEP FLOW:
+─────────────────
+
+Step 1: AUDIO INPUT
+--------------------
+- Customer speaks: "What is your return policy?"
+- Audio recorded or uploaded
+- Format: WAV, MP3, or other audio format
+- Data: Raw audio bytes
+
+↓
+
+Step 2: SPEECH-TO-TEXT (STT)
+----------------------------
+- Pipeline receives audio bytes
+- Sends to STT service (SpeechRecognition)
+- STT processes audio
+- Output: "What is your return policy?"
+- Data type: String (text)
+
+↓
+
+Step 3: LLM AGENT - RAG SEARCH
+------------------------------
+- Agent receives text query
+- Performs semantic search in ChromaDB
+- Searches 16 customer support documents
+- Query embedding created using sentence-transformers
+- Finds top 3 most relevant documents:
+  * Document: "Return Policy - 30 Day Guarantee"
+  * Document: "Return Process Steps"
+  * Document: "Refund Timeline Information"
+- Retrieves full document content
+
+↓
+
+Step 4: LLM AGENT - RESPONSE GENERATION
+---------------------------------------
+- Agent constructs prompt:
+  * System role: "You are a helpful customer support agent"
+  * Context: Retrieved documents about return policy
+  * Question: "What is your return policy?"
+  
+- Sends to LLM (OpenAI GPT or local model)
+- LLM generates response based on actual company documents
+- Output: "Our return policy allows you to return any item 
+          within 30 days of purchase for a full refund. Items 
+          must be unused and in original packaging..."
+
+↓
+
+Step 5: TEXT-TO-SPEECH (TTS)
+----------------------------
+- TTS receives response text
+- Converts to natural speech using gTTS
+- Generates audio file
+- Output: Audio bytes (MP3 format)
+
+↓
+
+Step 6: AUDIO RESPONSE
+---------------------
+- Returns audio to user
+- User hears the response in natural voice
+- Complete interaction cycle finished
+
+
+ALTERNATIVE FLOW (Text-only):
+-----------------------------
+If using /chat/text endpoint:
+Text Query → LLM+RAG → Response Text (skip STT and TTS)
+
+
+================================================================================
+5. TECHNOLOGY STACK
+================================================================================
+
+CORE FRAMEWORK:
+--------------
+✓ Python 3.8+ : Programming language
+✓ FastAPI     : Modern web framework for APIs
+✓ Uvicorn     : ASGI server for FastAPI
+✓ Streamlit   : Web UI framework for testing
+
+AI/ML LIBRARIES:
+---------------
+✓ LangChain   : Framework for building LLM applications
+✓ OpenAI API  : LLM service (GPT models)
+✓ ChromaDB    : Vector database for RAG
+✓ Sentence Transformers : Text embedding models
+
+AUDIO PROCESSING:
+----------------
+✓ SpeechRecognition : STT library (free)
+✓ gTTS             : Text-to-Speech (free)
+✓ Pydub            : Audio manipulation
+✓ Librosa          : Audio analysis
+✓ SoundFile        : Audio I/O
+✓ SoundDevice      : Audio recording
+
+UTILITIES:
+---------
+✓ python-dotenv    : Environment variable management
+✓ Pydantic         : Data validation
+✓ HTTPX            : Async HTTP client
+✓ Pytest           : Testing framework
+
+OPTIONAL SERVICES:
+-----------------
+✓ Deepgram SDK     : Alternative STT
+✓ ElevenLabs       : Alternative TTS
+✓ OpenAI Whisper   : Local STT model
+✓ Coqui TTS        : Local TTS model
+
+
+================================================================================
+6. PROJECT STRUCTURE
+================================================================================
+
+audio_support_agent/
+│
+├── src/                          # Main source code
+│   ├── __init__.py
+│   │
+│   ├── stt/                      # Speech-to-Text module
+│   │   ├── __init__.py
+│   │   └── base_stt.py          # STT implementation
+│   │
+│   ├── llm/                      # LLM Agent module
+│   │   ├── __init__.py
+│   │   └── agent.py             # Customer support agent with RAG
+│   │
+│   ├── tts/                      # Text-to-Speech module
+│   │   ├── __init__.py
+│   │   └── base_tts.py          # TTS implementation
+│   │
+│   ├── api/                      # API Server
+│   │   ├── __init__.py
+│   │   └── server.py            # FastAPI endpoints
+│   │
+│   ├── utils/                    # Utilities
+│   │   ├── __init__.py
+│   │   └── kb_test.py           # Knowledge base testing
+│   │
+│   └── pipeline.py               # Main orchestrator
+│
+├── docs/                         # Documentation
+│   ├── ASSIGNMENT_GUIDE.md      # Implementation guide
+│   └── RAG_IMPLEMENTATION_GUIDE.md
+│
+├── tests/                        # Test files
+│   ├── test_stt.py
+│   ├── test_tts.py
+│   └── test_llm.py
+│
+├── data/                         # Data storage
+│   └── chroma/                  # ChromaDB vector database (auto-generated)
+│
+├── requirements.txt              # Python dependencies
+├── .env                         # Environment variables (API keys)
+├── .env.example                 # Environment template
+├── streamlit_app.py             # Testing UI
+└── README.md                    # Project documentation
+
+
+FILE PURPOSES:
+-------------
+
+base_stt.py:
+- Abstract STTService class
+- Methods: initialize(), transcribe(), cleanup()
+- Students implement using chosen STT service
+
+agent.py:
+- CustomerSupportAgent class
+- Complete RAG implementation
+- 16 pre-written knowledge base documents
+- Methods: _rag_search() (TODO), query()
+
+base_tts.py:
+- Abstract TTSService class  
+- Methods: initialize(), synthesize(), cleanup()
+- Students implement using chosen TTS service
+
+pipeline.py:
+- AudioSupportPipeline class
+- Orchestrates STT → LLM → TTS flow
+- Methods: process_audio(), process_text(), health_check()
+
+server.py:
+- FastAPI application
+- REST endpoints for testing
+- Startup configuration
+- Logging and error handling
+
+streamlit_app.py:
+- 4-tab testing interface
+- Audio recording functionality
+- Real-time health monitoring
+- API integration
+
+
+================================================================================
+7. SETUP & INSTALLATION PROCESS
+================================================================================
+
+STEP 1: PREREQUISITES
+--------------------
+✓ Python 3.8 or higher installed
+✓ pip package manager
+✓ Virtual environment (recommended)
+✓ Text editor or IDE
+✓ Internet connection (for API services)
+
+
+STEP 2: CLONE/DOWNLOAD PROJECT
+------------------------------
+- Navigate to project directory
+- Ensure all files are present
+
+
+STEP 3: CREATE VIRTUAL ENVIRONMENT (RECOMMENDED)
+------------------------------------------------
+Command:
+  python -m venv venv
+
+Activate:
+  Windows: venv\Scripts\activate
+  Mac/Linux: source venv/bin/activate
+
+
+STEP 4: INSTALL DEPENDENCIES
+----------------------------
+Command:
+  pip install -r requirements.txt
+
+This installs:
+  - FastAPI ecosystem
+  - LangChain framework
+  - ChromaDB
+  - Audio processing libraries
+  - Streamlit UI
+  - All other dependencies
+
+
+STEP 5: CONFIGURE ENVIRONMENT VARIABLES
+---------------------------------------
+1. Copy .env.example to .env
+   Command: cp .env.example .env  (or copy manually)
+
+2. Edit .env file with your API keys:
+   
+   Required (if using API services):
+   - LLM_API_KEY=your_openai_key_here
+   
+   Optional (based on chosen services):
+   - STT_API_KEY=your_stt_key_here
+   - TTS_API_KEY=your_tts_key_here
+   - DEEPGRAM_API_KEY=...
+   - ELEVENLABS_API_KEY=...
+
+3. For completely free setup:
+   - Use SpeechRecognition (no key needed)
+   - Use local LLM or mock mode
+   - Use gTTS (no key needed)
+
+
+STEP 6: VERIFY INSTALLATION
+---------------------------
+Test imports:
+  python -c "import fastapi, langchain, chromadb, streamlit"
+
+If no errors, installation successful!
+
+
+================================================================================
+8. RUNNING THE APPLICATION
+================================================================================
+
+THE TWO-TERMINAL WORKFLOW:
+-------------------------
+
+TERMINAL 1: API SERVER
+---------------------
+Purpose: Run the backend API server
+
+Command:
+  python -m src.api.server
+
+What happens:
+  1. FastAPI server starts
+  2. Pipeline initializes (STT, LLM, TTS)
+  3. ChromaDB loads knowledge base
+  4. Server listens on http://localhost:8000
+
+Output you'll see:
+  "INFO:src.pipeline:Initializing STT service..."
+  "INFO:src.pipeline:Initializing LLM agent..."
+  "INFO:src.pipeline:Initializing TTS service..."
+  "INFO:src.pipeline:Pipeline initialized successfully!"
+  "INFO:     Uvicorn running on http://0.0.0.0:8000"
+
+Keep this terminal running!
+
+
+TERMINAL 2: STREAMLIT UI
+------------------------
+Purpose: Run the testing interface
+
+Command:
+  python -m streamlit run streamlit_app.py
+
+What happens:
+  1. Streamlit starts
+  2. Opens browser automatically
+  3. UI connects to API server
+  4. Ready for testing
+
+Output you'll see:
+  "You can now view your Streamlit app in your browser."
+  "Local URL: http://localhost:8501"
+
+Keep this terminal running!
+
+
+ACCESS POINTS:
+-------------
+✓ API Server: http://localhost:8000
+✓ API Docs: http://localhost:8000/docs
+✓ Health Check: http://localhost:8000/health
+✓ Streamlit UI: http://localhost:8501
+
+
+STARTUP VERIFICATION:
+--------------------
+1. Check API health:
+   curl http://localhost:8000/health
+
+2. Open Streamlit UI:
+   Navigate to http://localhost:8501
+
+3. Check Health Monitor tab:
+   Should show all components as "Ready"
+
+
+================================================================================
+9. HOW EACH COMPONENT WORKS (TECHNICAL DETAILS)
+================================================================================
+
+STT SERVICE (Speech-to-Text)
+----------------------------
+
+CLASS: STTService (in src/stt/base_stt.py)
+
+INITIALIZATION:
+def __init__(self, config: dict):
+    - Receives configuration dictionary
+    - Sets up API credentials or model paths
+    - Currently using SpeechRecognition library
+    
+def initialize(self):
+    - Creates recognizer instance
+    - Prepares audio processing pipeline
+    - Validates service availability
+
+TRANSCRIPTION PROCESS:
+def transcribe(self, audio_bytes: bytes) -> str:
+    Step 1: Receive raw audio bytes
+    Step 2: Convert to AudioData format
+    Step 3: Send to Google Speech API (free tier)
+    Step 4: Receive transcription text
+    Step 5: Return text string
+    
+    Error handling:
+    - Network errors
+    - Invalid audio format
+    - API quota limits
+    - Timeout issues
+
+CLEANUP:
+def cleanup(self):
+    - Release resources
+    - Close connections
+
+
+LLM AGENT (Language Model with RAG)
+-----------------------------------
+
+CLASS: CustomerSupportAgent (in src/llm/agent.py)
+
+KNOWLEDGE BASE STRUCTURE:
+documents = [
+    {
+        "title": "Return Policy",
+        "content": "Detailed return policy information...",
+        "category": "policies"
+    },
+    {
+        "title": "Shipping Information",
+        "content": "Shipping times, costs, tracking...",
+        "category": "shipping"
+    },
+    # ... 14 more documents
+]
+
+INITIALIZATION:
+def __init__(self):
+    Step 1: Create ChromaDB client
+    Step 2: Initialize embedding model (sentence-transformers)
+    Step 3: Create/load collection "customer_support_kb"
+    Step 4: Add documents if collection is empty
+    Step 5: Setup LLM connection (OpenAI or local)
+
+DOCUMENT INGESTION:
+def _initialize_knowledge_base(self):
+    For each document:
+        1. Create unique ID
+        2. Generate embedding vector (384 dimensions)
+        3. Store in ChromaDB with metadata
+        4. Index for fast retrieval
+
+RAG SEARCH PROCESS:
+def _rag_search(self, query: str, top_k: int = 3):
+    Step 1: Convert query to embedding vector
+    Step 2: Perform similarity search in ChromaDB
+    Step 3: Retrieve top_k most similar documents
+    Step 4: Extract document content
+    Step 5: Return as context string
+    
+    Example:
+    Query: "return policy"
+    → Embedding: [0.234, -0.556, 0.123, ...]
+    → Search ChromaDB
+    → Find documents with similarity scores
+    → Return top 3 documents
+
+QUERY PROCESSING:
+def query(self, question: str) -> str:
+    Step 1: Perform RAG search for relevant documents
+    Step 2: Construct prompt:
+            """
+            You are a helpful customer support agent.
+            
+            Context from our knowledge base:
+            {retrieved_documents}
+            
+            Customer question: {question}
+            
+            Provide a helpful, accurate response based on the context.
+            """
+    Step 3: Send to LLM
+    Step 4: Receive and return response
+
+
+TTS SERVICE (Text-to-Speech)
+----------------------------
+
+CLASS: TTSService (in src/tts/base_tts.py)
+
+INITIALIZATION:
+def __init__(self, config: dict):
+    - Load configuration (language, voice, speed)
+    - Currently using gTTS (Google Text-to-Speech)
+
+def initialize(self):
+    - Validate gTTS availability
+    - Set language parameters
+    - Prepare audio output settings
+
+SYNTHESIS PROCESS:
+def synthesize(self, text: str) -> bytes:
+    Step 1: Receive response text
+    Step 2: Create gTTS object
+    Step 3: Generate speech audio
+    Step 4: Save to temporary file
+    Step 5: Read file as bytes
+    Step 6: Delete temporary file
+    Step 7: Return audio bytes (MP3 format)
+    
+    Parameters:
+    - Language: 'en' (English)
+    - Slow: False (normal speed)
+    - Domain: 'com' (US accent)
+
+
+PIPELINE ORCHESTRATION
+----------------------
+
+CLASS: AudioSupportPipeline (in src/pipeline.py)
+
+INITIALIZATION:
+def __init__(self, stt_config, llm_config, tts_config):
+    Step 1: Store configurations
+    Step 2: Initialize STT service
+    Step 3: Initialize LLM agent
+    Step 4: Initialize TTS service
+    Step 5: Set ready flag
+
+AUDIO PROCESSING:
+async def process_audio(self, audio_bytes: bytes) -> bytes:
+    Step 1: Validate input
+    Step 2: STT transcription
+            transcription = await self.stt.transcribe(audio_bytes)
+    Step 3: LLM processing
+            response_text = await self.llm.query(transcription)
+    Step 4: TTS synthesis
+            response_audio = await self.tts.synthesize(response_text)
+    Step 5: Return audio bytes
+    
+    Error handling at each step
+
+TEXT PROCESSING:
+async def process_text(self, text: str) -> tuple:
+    Step 1: LLM processing
+            response_text = await self.llm.query(text)
+    Step 2: TTS synthesis
+            response_audio = await self.tts.synthesize(response_text)
+    Step 3: Return (text, audio) tuple
+
+HEALTH MONITORING:
+async def health_check(self) -> dict:
+    Returns:
+    {
+        "pipeline_initialized": True,
+        "stt_ready": True,
+        "llm_ready": True,
+        "tts_ready": True
+    }
+
+
+API SERVER
+----------
+
+STARTUP PROCESS:
+@app.on_event("startup")
+async def startup_event():
+    Step 1: Log startup
+    Step 2: Load configurations from environment
+    Step 3: Create pipeline instance
+    Step 4: Initialize all components
+    Step 5: Log success
+
+REQUEST HANDLING:
+@app.post("/chat/text")
+async def chat_text(request: TextRequest):
+    Step 1: Validate pipeline is ready
+    Step 2: Extract text from request
+    Step 3: Start timer
+    Step 4: Process through pipeline
+    Step 5: Calculate processing time
+    Step 6: Return JSON response
+
+@app.post("/chat/audio")
+async def chat_audio(audio: UploadFile):
+    Step 1: Read uploaded audio file
+    Step 2: Validate file size
+    Step 3: Process through full pipeline
+    Step 4: Return audio response
+    Step 5: Set appropriate headers
+
+
+================================================================================
+10. TESTING & USAGE GUIDE
+================================================================================
+
+USING THE STREAMLIT UI:
+-----------------------
+
+TAB 1: TEXT CHAT
+---------------
+Purpose: Test LLM without audio processing
+
+How to use:
+1. Type question in text input
+2. Click "Send Message"
+3. View response immediately
+4. No audio involved
+
+Example questions:
+- "What is your return policy?"
+- "How long does shipping take?"
+- "Do you offer international shipping?"
+- "What payment methods do you accept?"
+- "How do I track my order?"
+
+
+TAB 2: AUDIO CHAT
+----------------
+Purpose: Test complete pipeline with audio
+
+Option A - Record Audio:
+1. Click "Record" button
+2. Speak your question
+3. Click "Stop"
+4. Click "Send Audio"
+5. Listen to audio response
+
+Option B - Upload Audio:
+1. Click "Upload Audio File"
+2. Select WAV/MP3 file
+3. Click "Send Audio"
+4. Listen to audio response
+
+Supported formats:
+- WAV (recommended)
+- MP3
+- OGG
+- FLAC
+
+
+TAB 3: HEALTH MONITOR
+--------------------
+Purpose: Check component status
+
+Shows:
+✓ Pipeline Status: Initialized/Not Initialized
+✓ STT Service: Ready/Not Ready
+✓ LLM Agent: Ready/Not Ready
+✓ TTS Service: Ready/Not Ready
+
+Refresh: Click "Refresh Status" button
+
+Troubleshooting:
+- If any component shows "Not Ready":
+  * Check server logs
+  * Verify API keys
+  * Check console for errors
+
+
+TAB 4: DOCUMENTATION
+-------------------
+Purpose: Built-in help and guides
+
+Contains:
+- Quick start guide
+- API endpoint documentation
+- Troubleshooting tips
+- Example queries
+
+
+TESTING WITH CURL/API:
+---------------------
+
+Health Check:
+curl http://localhost:8000/health
+
+Text Chat:
+curl -X POST http://localhost:8000/chat/text \
+  -H "Content-Type: application/json" \
+  -d '{"text": "What is your return policy?"}'
+
+Audio Upload:
+curl -X POST http://localhost:8000/chat/audio \
+  -F "audio=@question.wav" \
+  --output response.mp3
+
+Debug STT:
+curl -X POST http://localhost:8000/debug/stt \
+  -F "audio=@question.wav"
+
+
+TESTING KNOWLEDGE BASE:
+----------------------
+Command:
+  python src/utils/kb_test.py
+
+Shows:
+- All 16 documents in knowledge base
+- Document titles and categories
+- Sample queries
+- RAG search results
+
+
+================================================================================
+11. CONFIGURATION DETAILS
+================================================================================
+
+ENVIRONMENT VARIABLES (.env):
+----------------------------
+
+SERVER SETTINGS:
+SERVER_HOST=0.0.0.0        # Listen on all interfaces
+SERVER_PORT=8000           # API server port
+DEBUG=true                 # Enable debug mode
+LOG_LEVEL=INFO            # Logging verbosity
+
+API KEYS:
+STT_API_KEY=...           # Generic STT key
+LLM_API_KEY=...           # Generic LLM key  
+TTS_API_KEY=...           # Generic TTS key
+
+SPECIFIC SERVICES:
+DEEPGRAM_API_KEY=...      # Deepgram STT
+OPENAI_API_KEY=...        # OpenAI LLM & TTS
+ELEVENLABS_API_KEY=...    # ElevenLabs TTS
+ASSEMBLYAI_API_KEY=...    # AssemblyAI STT
+
+
+SERVICE CONFIGURATION (in server.py):
+------------------------------------
+
+STT Configuration:
+stt_config = {
+    # SpeechRecognition doesn't need config
+}
+
+LLM Configuration:
+llm_config = {
+    "use_mock": True,  # True = RAG-only, False = use LLM
+    "api_key": os.getenv("OPENAI_API_KEY", "")
+}
+
+TTS Configuration:
+tts_config = {
+    "language": "en",  # Language code
+    "slow": False      # Speech speed
+}
+
+
+CHROMADB CONFIGURATION:
+----------------------
+Location: data/chroma/
+Persistence: Enabled (survives restarts)
+Collection Name: "customer_support_kb"
+Embedding Model: "all-MiniLM-L6-v2" (384 dimensions)
+Distance Metric: Cosine similarity
+
+
+================================================================================
+12. KEY IMPLEMENTATION POINTS
+================================================================================
+
+WHAT'S ALREADY COMPLETE:
+-----------------------
+✓ Complete RAG knowledge base (16 documents)
+✓ ChromaDB setup and document ingestion
+✓ FastAPI server with all endpoints
+✓ Streamlit testing UI (4 tabs)
+✓ Pipeline orchestration framework
+✓ Error handling and logging
+✓ Health monitoring system
+✓ Environment configuration
+✓ Test utilities
+
+
+WHAT NEEDS TO BE IMPLEMENTED (TODOs):
+------------------------------------
+
+1. RAG Search Logic (src/llm/agent.py):
+   Method: _rag_search(query, top_k)
+   Task: Implement semantic search in ChromaDB
+   
+2. STT Service (src/stt/base_stt.py):
+   Methods: initialize(), transcribe(), cleanup()
+   Task: Complete STT implementation with chosen service
+   
+3. TTS Service (src/tts/base_tts.py):
+   Methods: initialize(), synthesize(), cleanup()
+   Task: Complete TTS implementation with chosen service
+   
+4. Pipeline Integration (src/pipeline.py):
+   Methods: Component initialization, audio processing
+   Task: Wire up all components properly
+
+
+IMPLEMENTATION STRATEGIES:
+-------------------------
+
+Strategy 1: Completely Free
+- STT: OpenAI Whisper (local)
+- LLM: Ollama (local) or Mock mode
+- TTS: gTTS or Edge TTS
+- Cost: $0
+- Setup: More complex (model downloads)
+
+Strategy 2: Minimal Cost
+- STT: Whisper (local)
+- LLM: OpenAI API
+- TTS: gTTS (free)
+- Cost: ~$0.50 per 1000 queries
+- Setup: Simple API key
+
+Strategy 3: Full Cloud
+- STT: Deepgram (free $200 credit)
+- LLM: OpenAI API
+- TTS: ElevenLabs (free 10k chars)
+- Cost: Free tier, then paid
+- Setup: Multiple API keys
+
+Strategy 4: Current Setup
+- STT: SpeechRecognition (free)
+- LLM: Mock/RAG-only mode
+- TTS: gTTS (free)
+- Cost: $0
+- Setup: Already configured
+
+
+TESTING WORKFLOW:
+----------------
+1. Start with text chat (simplest)
+2. Verify RAG retrieval works
+3. Test individual components
+4. Test audio upload
+5. Test audio recording
+6. Monitor health status
+7. Check server logs for errors
+
+
+COMMON ISSUES & SOLUTIONS:
+-------------------------
+
+Issue: Import errors
+Solution: Run from project root, install all dependencies
+
+Issue: API key errors
+Solution: Check .env file, verify key validity
+
+Issue: Audio format errors
+Solution: Use WAV format, check file size
+
+Issue: ChromaDB errors
+Solution: Delete data/chroma folder, restart server
+
+Issue: Port already in use
+Solution: Change port in server.py or kill process
+
+Issue: Streamlit won't open
+Solution: Manually navigate to http://localhost:8501
+
+
+DEBUGGING TIPS:
+--------------
+1. Check server terminal for error logs
+2. Use /health endpoint to verify components
+3. Test each component independently
+4. Use debug endpoints (/debug/stt)
+5. Check knowledge base with kb_test.py
+6. Verify API keys are correct
+7. Check internet connection for API services
+
+
+================================================================================
+CONCLUSION
+================================================================================
+
+WHAT YOU'VE LEARNED:
+-------------------
+✓ Building modular AI systems
+✓ Implementing RAG (Retrieval-Augmented Generation)
+✓ Integrating multiple AI services
+✓ Creating REST APIs with FastAPI
+✓ Working with vector databases
+✓ Audio processing in Python
+✓ Async programming patterns
+✓ System architecture design
+
+
+NEXT STEPS:
+----------
+1. Complete TODO implementations
+2. Test with real customer questions
+3. Experiment with different service combinations
+4. Improve error handling
+5. Add more knowledge base documents
+6. Customize for specific use cases
+7. Deploy to production environment
+
+
+PROJECT SUCCESS CRITERIA:
+------------------------
+✓ All components initialized successfully
+✓ Health check shows all green
+✓ Text chat returns accurate responses
+✓ Audio pipeline works end-to-end
+✓ Responses use information from knowledge base
+✓ Audio quality is clear and natural
+
+
+SUPPORT RESOURCES:
+-----------------
+✓ README.md - Project overview
+✓ docs/ASSIGNMENT_GUIDE.md - Implementation details
+✓ docs/RAG_IMPLEMENTATION_GUIDE.md - RAG-specific help
+✓ API Docs at /docs - Interactive API testing
+✓ src/utils/kb_test.py - Knowledge base testing
+
+
+================================================================================
+                            END OF EXPLANATION
+================================================================================
+
+For questions or issues, refer to:
+- Project documentation in docs/ folder
+- Server logs for debugging
+- Health monitor for component status
+- API documentation at http://localhost:8000/docs
+
+Happy coding! 🚀
